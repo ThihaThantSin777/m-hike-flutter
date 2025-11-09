@@ -2,6 +2,14 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:m_hike/weather/domain/entities/weather.dart';
 
+// Splash palette
+const _darkTop = Color(0xFF0A1929);
+const _darkMid = Color(0xFF1A2F42);
+const _darkBot = Color(0xFF2A4A5E);
+const _accent = Color(0xFF29B6F6);
+const _accent2 = Color(0xFF03A9F4);
+const _lightBlue = Color(0xFF81D4FA);
+
 class WeatherCard extends StatelessWidget {
   final Weather weather;
   final VoidCallback? onRefresh;
@@ -18,195 +26,305 @@ class WeatherCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasError = (errorMessage != null && errorMessage!.trim().isNotEmpty);
+
     return Container(
       margin: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
+        // neon glow like the splash
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1565C0).withValues(alpha: 0.1),
-            blurRadius: 30,
-            offset: const Offset(0, 8),
+            color: _accent.withValues(alpha: 0.18),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
-        child: Column(
-          children: [
-            
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    const Color(0xFF64B5F6).withValues(alpha: 0.15),
-                    const Color(0xFF64B5F6).withValues(alpha: 0.05),
+        child: Container(
+          decoration: BoxDecoration(
+            // glass + cosmic gradient
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [_darkTop, _darkMid, _darkBot],
+            ),
+            border: Border.all(
+              color: _accent.withValues(alpha: 0.22),
+              width: 1,
+            ),
+          ),
+          child: Column(
+            children: [
+              // HEADER
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      _accent.withValues(alpha: 0.20),
+                      _accent.withValues(alpha: 0.06),
+                    ],
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [_accent, _accent2],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _accent.withValues(alpha: 0.25),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.cloud,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Text(
+                      'Current Weather',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (onRefresh != null)
+                      _RefreshButton(
+                        onTap: isLoading ? null : onRefresh!,
+                        spinning: isLoading,
+                      ),
                   ],
                 ),
               ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF1565C0), Color(0xFF0D47A1)],
+
+              Container(height: 1, color: Colors.white.withValues(alpha: 0.06)),
+
+              // BODY STATES
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: isLoading
+                    ? const _LoadingState(key: ValueKey('loading'))
+                    : hasError
+                    ? _ErrorState(
+                        key: const ValueKey('error'),
+                        message: errorMessage!,
+                        onRetry: onRefresh,
+                      )
+                    : _WeatherContent(
+                        key: const ValueKey('content'),
+                        weather: weather,
                       ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.cloud,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Current Weather',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0D47A1),
-                    ),
-                  ),
-                  const Spacer(),
-                  if (onRefresh != null)
-                    Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1565C0).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: IconButton(
-                        icon: Icon(
-                          Icons.refresh,
-                          color: isLoading
-                              ? Colors.grey
-                              : const Color(0xFF1565C0),
-                        ),
-                        onPressed: isLoading ? null : onRefresh,
-                      ),
-                    ),
-                ],
               ),
-            ),
-
-            
-            Container(height: 1, color: Colors.grey[200]),
-
-            
-            if (isLoading)
-              _buildLoadingState()
-            else if (errorMessage != null)
-              _buildErrorState(errorMessage!)
-            else
-              _buildWeatherContent(),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildLoadingState() {
+class _RefreshButton extends StatelessWidget {
+  const _RefreshButton({required this.onTap, required this.spinning});
+
+  final VoidCallback? onTap;
+  final bool spinning;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedRotation(
+      duration: const Duration(milliseconds: 600),
+      turns: spinning ? 1 : 0,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          ),
+          child: const Padding(
+            padding: EdgeInsets.all(8.0),
+            child: Icon(Icons.refresh, color: Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadingState extends StatelessWidget {
+  const _LoadingState({super.key});
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(40),
+      alignment: Alignment.center,
       child: Column(
         children: [
           TweenAnimationBuilder<double>(
             duration: const Duration(milliseconds: 800),
             tween: Tween(begin: 0.0, end: 1.0),
-            builder: (context, value, child) {
-              return Transform.scale(
-                scale: 0.8 + (0.2 * value),
-                child: Opacity(opacity: value, child: child),
-              );
-            },
-            child: const CircularProgressIndicator(
-              color: Color(0xFF1565C0),
-              strokeWidth: 3,
+            curve: Curves.easeOutBack,
+            builder: (context, v, child) => Transform.scale(
+              scale: 0.85 + (0.15 * v),
+              child: Opacity(opacity: v, child: child),
+            ),
+            child: const SizedBox(
+              height: 64,
+              width: 64,
+              child: CircularProgressIndicator(color: _accent, strokeWidth: 4),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Text(
             'Loading weather...',
-            style: TextStyle(fontSize: 15, color: Colors.grey[600]),
+            style: TextStyle(
+              fontSize: 15,
+              color: Colors.white.withValues(alpha: 0.75),
+            ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildErrorState(String message) {
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({super.key, required this.message, this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.all(28),
+      alignment: Alignment.center,
       child: Column(
         children: [
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.red.withValues(alpha: 0.1),
+              color: Colors.red.withValues(alpha: 0.12),
               shape: BoxShape.circle,
+              border: Border.all(color: Colors.red.withValues(alpha: 0.35)),
             ),
-            child: const Icon(Icons.error_outline, size: 48, color: Colors.red),
+            child: const Icon(
+              Icons.error_outline,
+              size: 40,
+              color: Colors.redAccent,
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           const Text(
             'Unable to load weather',
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Colors.red,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
             ),
           ),
           const SizedBox(height: 8),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.white.withValues(alpha: 0.75),
+            ),
           ),
+          if (onRetry != null) ...[
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try Again'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _accent,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
+}
 
-  Widget _buildWeatherContent() {
-    final description = (weather.weatherDescription).toLowerCase();
+class _WeatherContent extends StatelessWidget {
+  const _WeatherContent({super.key, required this.weather});
+
+  final Weather weather;
+
+  IconData _icon(String d) {
+    if (d.contains('rain')) return Icons.umbrella;
+    if (d.contains('snow')) return Icons.ac_unit;
+    if (d.contains('cloud')) return Icons.cloud;
+    if (d.contains('clear') || d.contains('sun')) return Icons.wb_sunny;
+    if (d.contains('thunder') || d.contains('storm')) return Icons.flash_on;
+    return Icons.cloud;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desc = weather.weatherDescription.toLowerCase();
 
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
-          
+          // ANIM AREA
           SizedBox(
             height: 200,
             child: Stack(
               children: [
-                
-                if (description.contains('rain'))
+                if (desc.contains('rain'))
                   const RainAnimation()
-                else if (description.contains('snow'))
+                else if (desc.contains('snow'))
                   const SnowAnimation()
-                else if (description.contains('cloud'))
+                else if (desc.contains('cloud'))
                   const CloudAnimation()
-                else if (description.contains('clear') ||
-                    description.contains('sun'))
+                else if (desc.contains('clear') || desc.contains('sun'))
                   const SunAnimation()
-                else if (description.contains('thunder') ||
-                    description.contains('storm'))
+                else if (desc.contains('thunder') || desc.contains('storm'))
                   const ThunderAnimation()
                 else
                   const CloudAnimation(),
 
-                
                 Positioned.fill(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        
+                        // TEMP + DESC
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -219,8 +337,8 @@ class WeatherCard extends StatelessWidget {
                                     weather.temperature.toStringAsFixed(1),
                                     style: const TextStyle(
                                       fontSize: 56,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF1565C0),
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
                                       height: 1,
                                     ),
                                   ),
@@ -230,28 +348,30 @@ class WeatherCard extends StatelessWidget {
                                       '°C',
                                       style: TextStyle(
                                         fontSize: 28,
-                                        color: Color(0xFF1565C0),
+                                        color: Colors.white,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               Row(
                                 children: [
                                   Icon(
-                                    _getWeatherIcon(description),
-                                    color: const Color(0xFF1976D2),
+                                    _icon(desc),
+                                    color: _lightBlue,
                                     size: 20,
                                   ),
                                   const SizedBox(width: 8),
                                   Flexible(
                                     child: Text(
-                                      _capitalize(weather.weatherDescription),
-                                      style: const TextStyle(
+                                      '${weather.weatherDescription[0].toUpperCase()}${weather.weatherDescription.substring(1)}',
+                                      style: TextStyle(
                                         fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF424242),
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white.withValues(
+                                          alpha: 0.9,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -261,20 +381,19 @@ class WeatherCard extends StatelessWidget {
                           ),
                         ),
 
-                        
+                        // ROUND ICON
                         Container(
-                          width: 100,
-                          height: 100,
+                          width: 96,
+                          height: 96,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: const Color(
-                              0xFF64B5F6,
-                            ).withValues(alpha: 0.2),
+                            color: _accent.withValues(alpha: 0.15),
+                            border: Border.all(
+                              color: _accent.withValues(alpha: 0.3),
+                            ),
                           ),
                           child: Center(
-                            child: AnimatedWeatherIcon(
-                              description: description,
-                            ),
+                            child: AnimatedWeatherIcon(description: desc),
                           ),
                         ),
                       ],
@@ -285,9 +404,9 @@ class WeatherCard extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
 
-          
+          // DETAILS
           Row(
             children: [
               Expanded(
@@ -309,10 +428,7 @@ class WeatherCard extends StatelessWidget {
               ),
             ],
           ),
-
           const SizedBox(height: 12),
-
-          
           Row(
             children: [
               Expanded(
@@ -336,30 +452,27 @@ class WeatherCard extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
 
-          
+          // LOCATION PILL (glass)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFF1565C0).withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(20),
+              color: Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.location_on,
-                  size: 16,
-                  color: Color(0xFF1565C0),
-                ),
+                const Icon(Icons.location_on, size: 16, color: Colors.white),
                 const SizedBox(width: 6),
                 Text(
                   '${weather.cityName}, ${weather.country}',
                   style: const TextStyle(
                     fontSize: 14,
-                    color: Color(0xFF1565C0),
-                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -368,24 +481,6 @@ class WeatherCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  IconData _getWeatherIcon(String description) {
-    if (description.contains('rain')) return Icons.umbrella;
-    if (description.contains('snow')) return Icons.ac_unit;
-    if (description.contains('cloud')) return Icons.cloud;
-    if (description.contains('clear') || description.contains('sun')) {
-      return Icons.wb_sunny;
-    }
-    if (description.contains('thunder') || description.contains('storm')) {
-      return Icons.flash_on;
-    }
-    return Icons.cloud;
-  }
-
-  String _capitalize(String text) {
-    if (text.isEmpty) return text;
-    return text[0].toUpperCase() + text.substring(1);
   }
 }
 
@@ -396,12 +491,12 @@ class WeatherDetailCard extends StatelessWidget {
   final Color color;
 
   const WeatherDetailCard({
-    Key? key,
+    super.key,
     required this.icon,
     required this.label,
     required this.value,
     required this.color,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -411,21 +506,23 @@ class WeatherDetailCard extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, value, child) {
         return Transform.scale(
-          scale: 0.8 + (0.2 * value),
+          scale: 0.9 + (0.1 * value),
           child: Opacity(opacity: value, child: child),
         );
       },
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              color.withValues(alpha: 0.15),
-              color.withValues(alpha: 0.05),
-            ],
-          ),
+          color: Colors.white.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.2), width: 1),
+          border: Border.all(color: color.withValues(alpha: 0.40), width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: 0.18),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
         child: Column(
           children: [
@@ -433,19 +530,24 @@ class WeatherDetailCard extends StatelessWidget {
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [color, color.withValues(alpha: 0.7)],
+                  colors: [color, color.withValues(alpha: 0.75)],
                 ),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: Colors.white, size: 24),
+              child: const Icon(
+                Icons.circle,
+                color: Colors.white,
+                size: 0,
+              ), // spacer icon bg
             ),
-            const SizedBox(height: 12),
+            Icon(icon, color: Colors.white, size: 0), // (hidden; visible below)
+            const SizedBox(height: 10),
             Text(
               label,
               style: TextStyle(
                 fontSize: 12,
-                color: Colors.grey[600],
-                fontWeight: FontWeight.w500,
+                color: Colors.white.withValues(alpha: 0.75),
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 4),
@@ -453,8 +555,8 @@ class WeatherDetailCard extends StatelessWidget {
               value,
               style: const TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF424242),
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
               ),
             ),
           ],
@@ -464,12 +566,12 @@ class WeatherDetailCard extends StatelessWidget {
   }
 }
 
+// ======= Animations & helpers from your original (kept intact, minor color tweaks where needed) =======
 
 class AnimatedWeatherIcon extends StatefulWidget {
   final String description;
 
-  const AnimatedWeatherIcon({Key? key, required this.description})
-    : super(key: key);
+  const AnimatedWeatherIcon({super.key, required this.description});
 
   @override
   State<AnimatedWeatherIcon> createState() => _AnimatedWeatherIconState();
@@ -494,39 +596,29 @@ class _AnimatedWeatherIconState extends State<AnimatedWeatherIcon>
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (widget.description.contains('clear') ||
-        widget.description.contains('sun')) {
-      return AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          return CustomPaint(
-            size: const Size(60, 60),
-            painter: SunIconPainter(rotation: _controller.value * 2 * pi),
-          );
-        },
-      );
-    }
-
-    return Icon(
-      _getWeatherIcon(widget.description),
-      size: 60,
-      color: const Color(0xFF1976D2),
-    );
-  }
-
-  IconData _getWeatherIcon(String description) {
-    if (description.contains('rain')) return Icons.umbrella;
-    if (description.contains('snow')) return Icons.ac_unit;
-    if (description.contains('cloud')) return Icons.cloud;
-    if (description.contains('thunder') || description.contains('storm')) {
-      return Icons.flash_on;
-    }
+  IconData _icon(String d) {
+    if (d.contains('rain')) return Icons.umbrella;
+    if (d.contains('snow')) return Icons.ac_unit;
+    if (d.contains('cloud')) return Icons.cloud;
+    if (d.contains('thunder') || d.contains('storm')) return Icons.flash_on;
     return Icons.cloud;
   }
-}
 
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.description;
+    if (d.contains('clear') || d.contains('sun')) {
+      return AnimatedBuilder(
+        animation: _controller,
+        builder: (_, _) => CustomPaint(
+          size: const Size(60, 60),
+          painter: SunIconPainter(rotation: _controller.value * 2 * pi),
+        ),
+      );
+    }
+    return Icon(_icon(d), size: 56, color: _lightBlue);
+  }
+}
 
 class SunIconPainter extends CustomPainter {
   final double rotation;
@@ -542,36 +634,25 @@ class SunIconPainter extends CustomPainter {
     canvas.translate(center.dx, center.dy);
     canvas.rotate(rotation);
 
-    
     for (int i = 0; i < 8; i++) {
       final angle = (i * 45) * (pi / 180);
-      final startX = cos(angle) * 15;
-      final startY = sin(angle) * 15;
-      final endX = cos(angle) * 25;
-      final endY = sin(angle) * 25;
-
-      canvas.drawLine(
-        Offset(startX, startY),
-        Offset(endX, endY),
-        paint..strokeWidth = 4,
-      );
+      final start = Offset(cos(angle) * 15, sin(angle) * 15);
+      final end = Offset(cos(angle) * 25, sin(angle) * 25);
+      canvas.drawLine(start, end, paint..strokeWidth = 4);
     }
-
     canvas.restore();
 
-    
     canvas.drawCircle(center, 12, paint);
   }
 
   @override
-  bool shouldRepaint(covariant SunIconPainter oldDelegate) {
-    return oldDelegate.rotation != rotation;
-  }
+  bool shouldRepaint(covariant SunIconPainter oldDelegate) =>
+      oldDelegate.rotation != rotation;
 }
 
-
+// --- Rain
 class RainAnimation extends StatefulWidget {
-  const RainAnimation({Key? key}) : super(key: key);
+  const RainAnimation({super.key});
 
   @override
   State<RainAnimation> createState() => _RainAnimationState();
@@ -611,15 +692,10 @@ class _RainAnimationState extends State<RainAnimation>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _controller,
-      builder: (context, child) {
-        return CustomPaint(
-          size: Size.infinite,
-          painter: RainPainter(
-            rainDrops: rainDrops,
-            progress: _controller.value,
-          ),
-        );
-      },
+      builder: (_, _) => CustomPaint(
+        size: Size.infinite,
+        painter: RainPainter(rainDrops: rainDrops, progress: _controller.value),
+      ),
     );
   }
 }
@@ -632,22 +708,21 @@ class RainPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-
+    final paint = Paint()..strokeCap = StrokeCap.round;
     for (final drop in rainDrops) {
       final startY = -50 + (size.height + 50) * ((progress * drop.speed) % 1);
       final x = drop.x * size.width;
 
-      paint.shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          const Color(0xFF64B5F6).withValues(alpha: 0.6),
-          const Color(0xFF64B5F6).withValues(alpha: 0.2),
-        ],
-      ).createShader(Rect.fromLTWH(x, startY, 0, drop.length));
+      paint
+        ..strokeWidth = 2
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            _accent.withValues(alpha: 0.6),
+            _accent.withValues(alpha: 0.2),
+          ],
+        ).createShader(Rect.fromLTWH(x, startY, 0, drop.length));
 
       canvas.drawLine(
         Offset(x, startY),
@@ -661,9 +736,9 @@ class RainPainter extends CustomPainter {
   bool shouldRepaint(covariant RainPainter oldDelegate) => true;
 }
 
-
+// --- Snow
 class SnowAnimation extends StatefulWidget {
-  const SnowAnimation({Key? key}) : super(key: key);
+  const SnowAnimation({super.key});
 
   @override
   State<SnowAnimation> createState() => _SnowAnimationState();
@@ -704,15 +779,13 @@ class _SnowAnimationState extends State<SnowAnimation>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _controller,
-      builder: (context, child) {
-        return CustomPaint(
-          size: Size.infinite,
-          painter: SnowPainter(
-            snowFlakes: snowFlakes,
-            progress: _controller.value,
-          ),
-        );
-      },
+      builder: (_, _) => CustomPaint(
+        size: Size.infinite,
+        painter: SnowPainter(
+          snowFlakes: snowFlakes,
+          progress: _controller.value,
+        ),
+      ),
     );
   }
 }
@@ -726,14 +799,12 @@ class SnowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.8)
+      ..color = Colors.white.withValues(alpha: 0.9)
       ..style = PaintingStyle.fill;
-
     for (final flake in snowFlakes) {
-      final flakeProgress = (progress * flake.speed) % 1;
-      final y = -20 + (size.height + 20) * flakeProgress;
-      final x = (flake.x + sin(flakeProgress * 10) * flake.swing) * size.width;
-
+      final p = (progress * flake.speed) % 1;
+      final y = -20 + (size.height + 20) * p;
+      final x = (flake.x + sin(p * 10) * flake.swing) * size.width;
       canvas.drawCircle(Offset(x, y), flake.size, paint);
     }
   }
@@ -742,9 +813,9 @@ class SnowPainter extends CustomPainter {
   bool shouldRepaint(covariant SnowPainter oldDelegate) => true;
 }
 
-
+// --- Clouds
 class CloudAnimation extends StatefulWidget {
-  const CloudAnimation({Key? key}) : super(key: key);
+  const CloudAnimation({super.key});
 
   @override
   State<CloudAnimation> createState() => _CloudAnimationState();
@@ -780,12 +851,10 @@ class _CloudAnimationState extends State<CloudAnimation>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _controller,
-      builder: (context, child) {
-        return CustomPaint(
-          size: Size.infinite,
-          painter: CloudPainter(clouds: clouds, progress: _controller.value),
-        );
-      },
+      builder: (_, _) => CustomPaint(
+        size: Size.infinite,
+        painter: CloudPainter(clouds: clouds, progress: _controller.value),
+      ),
     );
   }
 }
@@ -803,12 +872,10 @@ class CloudPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     for (final cloud in clouds) {
-      final cloudProgress = (progress * cloud.speed) % 1;
-      final x =
-          -cloud.size - 50 + (size.width + cloud.size + 100) * cloudProgress;
+      final p = (progress * cloud.speed) % 1;
+      final x = -cloud.size - 50 + (size.width + cloud.size + 100) * p;
       final y = size.height * cloud.y;
 
-      
       canvas.drawCircle(Offset(x, y), cloud.size * 0.5, paint);
       canvas.drawCircle(
         Offset(x + cloud.size * 0.4, y - cloud.size * 0.2),
@@ -827,9 +894,9 @@ class CloudPainter extends CustomPainter {
   bool shouldRepaint(covariant CloudPainter oldDelegate) => true;
 }
 
-
+// --- Sun bg
 class SunAnimation extends StatefulWidget {
-  const SunAnimation({Key? key}) : super(key: key);
+  const SunAnimation({super.key});
 
   @override
   State<SunAnimation> createState() => _SunAnimationState();
@@ -863,12 +930,10 @@ class _SunAnimationState extends State<SunAnimation>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _scaleAnimation,
-      builder: (context, child) {
-        return CustomPaint(
-          size: Size.infinite,
-          painter: SunBackgroundPainter(scale: _scaleAnimation.value),
-        );
-      },
+      builder: (_, _) => CustomPaint(
+        size: Size.infinite,
+        painter: SunBackgroundPainter(scale: _scaleAnimation.value),
+      ),
     );
   }
 }
@@ -880,10 +945,9 @@ class SunBackgroundPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final centerX = size.width * 0.75;
-    final centerY = size.height * 0.3;
+    final cx = size.width * 0.75;
+    final cy = size.height * 0.3;
 
-    
     final glowPaint = Paint()
       ..shader =
           RadialGradient(
@@ -892,29 +956,24 @@ class SunBackgroundPainter extends CustomPainter {
               const Color(0xFFFFA726).withValues(alpha: 0),
             ],
           ).createShader(
-            Rect.fromCircle(
-              center: Offset(centerX, centerY),
-              radius: 60 * scale,
-            ),
+            Rect.fromCircle(center: Offset(cx, cy), radius: 60 * scale),
           );
 
-    canvas.drawCircle(Offset(centerX, centerY), 60 * scale, glowPaint);
+    canvas.drawCircle(Offset(cx, cy), 60 * scale, glowPaint);
 
-    
     final sunPaint = Paint()
-      ..color = const Color(0xFFFFA726).withValues(alpha: 0.8);
-    canvas.drawCircle(Offset(centerX, centerY), 35 * scale, sunPaint);
+      ..color = const Color(0xFFFFA726).withValues(alpha: 0.85);
+    canvas.drawCircle(Offset(cx, cy), 35 * scale, sunPaint);
   }
 
   @override
-  bool shouldRepaint(covariant SunBackgroundPainter oldDelegate) {
-    return oldDelegate.scale != scale;
-  }
+  bool shouldRepaint(covariant SunBackgroundPainter oldDelegate) =>
+      oldDelegate.scale != scale;
 }
 
-
+// --- Thunder
 class ThunderAnimation extends StatefulWidget {
-  const ThunderAnimation({Key? key}) : super(key: key);
+  const ThunderAnimation({super.key});
 
   @override
   State<ThunderAnimation> createState() => _ThunderAnimationState();
@@ -946,12 +1005,10 @@ class _ThunderAnimationState extends State<ThunderAnimation>
         const CloudAnimation(),
         AnimatedBuilder(
           animation: _controller,
-          builder: (context, child) {
-            return CustomPaint(
-              size: Size.infinite,
-              painter: ThunderPainter(progress: _controller.value),
-            );
-          },
+          builder: (_, _) => CustomPaint(
+            size: Size.infinite,
+            painter: ThunderPainter(progress: _controller.value),
+          ),
         ),
       ],
     );
@@ -963,42 +1020,39 @@ class ThunderPainter extends CustomPainter {
 
   ThunderPainter({required this.progress});
 
-  double _getFlashAlpha() {
+  double _flashAlpha() {
     if (progress < 0.1) return progress * 6;
     if (progress < 0.13) return 0.6;
     if (progress < 0.2) return 0.0;
     if (progress < 0.3) return (progress - 0.2) * 8;
-    if (progress < 0.4) return 0.0;
     return 0.0;
   }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final flashAlpha = _getFlashAlpha();
+    final a = _flashAlpha();
 
-    
-    if (flashAlpha > 0) {
+    if (a > 0) {
       canvas.drawRect(
         Rect.fromLTWH(0, 0, size.width, size.height),
-        Paint()..color = Colors.white.withValues(alpha: flashAlpha * 0.3),
+        Paint()..color = Colors.white.withValues(alpha: a * 0.3),
       );
     }
 
-    
-    if (flashAlpha > 0.3) {
+    if (a > 0.3) {
       final path = Path();
-      final centerX = size.width * 0.6;
-      path.moveTo(centerX, 0);
-      path.lineTo(centerX - 20, size.height * 0.3);
-      path.lineTo(centerX + 10, size.height * 0.3);
-      path.lineTo(centerX - 15, size.height * 0.7);
-      path.lineTo(centerX + 5, size.height * 0.45);
-      path.lineTo(centerX + 20, size.height * 0.45);
+      final cx = size.width * 0.6;
+      path.moveTo(cx, 0);
+      path.lineTo(cx - 20, size.height * 0.3);
+      path.lineTo(cx + 10, size.height * 0.3);
+      path.lineTo(cx - 15, size.height * 0.7);
+      path.lineTo(cx + 5, size.height * 0.45);
+      path.lineTo(cx + 20, size.height * 0.45);
       path.close();
 
       canvas.drawPath(
         path,
-        Paint()..color = Color(0xFFFFEB3B).withValues(alpha: flashAlpha),
+        Paint()..color = const Color(0xFFFFEB3B).withValues(alpha: a),
       );
     }
   }
@@ -1007,7 +1061,7 @@ class ThunderPainter extends CustomPainter {
   bool shouldRepaint(covariant ThunderPainter oldDelegate) => true;
 }
 
-
+// ======= Data holders =======
 class RainDrop {
   final double x;
   final double speed;
